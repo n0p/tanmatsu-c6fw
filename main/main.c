@@ -82,7 +82,7 @@ static int ask_confirm(const char *title, const char *l1, const char *l2, const 
     }
 }
 
-static void progress_cb(const char *msg, int pct) { ui_draw_progress("FLASHEANDO C6", msg, pct); }
+static void progress_cb(const char *msg, int pct) { ui_draw_progress("FLASHING C6", msg, pct); }
 
 static void do_flash(void)
 {
@@ -91,25 +91,25 @@ static void do_flash(void)
     char path[256];
     images_path(&im, path, sizeof path);
     char l1[128];
-    snprintf(l1, sizeof l1, "Imagen: %s  (%s, %lu KB)", im.file, im.version, (unsigned long)((im.size + 1023) / 1024));
+    snprintf(l1, sizeof l1, "Image: %s  (%s, %lu KB)", im.file, im.version, (unsigned long)((im.size + 1023) / 1024));
     if (!ask_confirm("FLASHEAR C6", l1,
-                     "Se reemplaza el firmware del ESP32-C6; el P4 (launcher) no se toca.",
-                     "Si la imagen no es esp-hosted se pierde Wi-Fi/BLE hasta cargar otra.",
-                     "ENTER = flashear    ESC = cancelar"))
+                     "Replaces the ESP32-C6 firmware; the P4 (launcher) is not touched.",
+                     "If the image is not esp-hosted, Wi-Fi/BLE stop working until another one is flashed.",
+                     "ENTER = flash    ESC = cancel"))
         return;
     net_prepare_flash();
-    ui_draw_progress("FLASHEANDO C6", "Preparando...", 0);
+    ui_draw_progress("FLASHING C6", "Preparing...", 0);
     char err[96] = "";
     const bool ok = c6_flash_image(path, im.zlib, im.usize, progress_cb, err, sizeof err);
     if (ok) {
-        ui_draw_message("FIRMWARE CARGADO", "El C6 arranca con la imagen nueva.",
-                        "Reintentando WiFi con el C6...", "", "ENTER continuar");
+        ui_draw_message("FIRMWARE LOADED", "The C6 boots with the new image.",
+                        "Retrying Wi-Fi with the C6...", "", "ENTER continue");
         net_retry_wifi();
         wait_key();
     } else {
-        ui_draw_message("FALLO AL FLASHEAR", err, "El C6 puede quedar sin firmware valido en flash.",
-                        "Puedes reintentar con otra imagen o recuperar por USB (esptool / recovery.tanmatsu.cloud).",
-                        "ENTER continuar");
+        ui_draw_message("FLASH FAILED", err, "The C6 flash may now hold no valid firmware.",
+                        "Retry with another image or recover over USB (esptool / recovery.tanmatsu.cloud).",
+                        "ENTER continue");
         wait_key();
         net_retry_wifi();
     }
@@ -120,38 +120,38 @@ static void do_delete(void)
     if (s_nimg == 0) return;
     char path[256], l1[128];
     images_path(&s_imgs[s_sel], path, sizeof path);
-    snprintf(l1, sizeof l1, "Borrar %s de la SD?", s_imgs[s_sel].file);
-    if (!ask_confirm("BORRAR IMAGEN", l1, "Solo se borra el archivo de la SD (y su .json).", "",
-                     "ENTER = borrar    ESC = cancelar"))
+    snprintf(l1, sizeof l1, "Delete %s from the SD card?", s_imgs[s_sel].file);
+    if (!ask_confirm("DELETE IMAGE", l1, "Only the SD file (and its .json) is removed.", "",
+                     "ENTER = delete    ESC = cancel"))
         return;
     images_remove(path);
     rescan();
 }
 
-static void pull_progress(const char *msg, int pct) { ui_draw_progress("DESCARGANDO", msg, pct); }
+static void pull_progress(const char *msg, int pct) { ui_draw_progress("DOWNLOADING", msg, pct); }
 
 static void do_pull(void)
 {
     if (!net_wifi_ok()) {
-        ui_draw_message("DESCARGAR RELEASE", net_status_text(),
-                        "La descarga necesita WiFi (C6 con firmware esp-hosted).",
-                        "Pulsa W para reintentar WiFi o vuelve cuando conecte.",
-                        "ENTER volver");
+        ui_draw_message("DOWNLOAD RELEASE", net_status_text(),
+                        "Downloading needs Wi-Fi (C6 running esp-hosted firmware).",
+                        "Press W to retry Wi-Fi or come back once it connects.",
+                        "ENTER back");
         wait_key();
         return;
     }
     char tags[12][16];
     int n = 0;
     char err[96] = "";
-    ui_draw_progress("DESCARGAR RELEASE", "Consultando GitHub...", 0);
+    ui_draw_progress("DOWNLOAD RELEASE", "Querying GitHub...", 0);
     if (!net_list_releases(tags, 12, &n, err, sizeof err)) {
-        ui_draw_message("DESCARGAR RELEASE", err, net_status_text(), "", "ENTER volver");
+        ui_draw_message("DOWNLOAD RELEASE", err, net_status_text(), "", "ENTER back");
         wait_key();
         return;
     }
     int sel = 0;
     for (;;) {
-        ui_draw_picker("DESCARGAR RELEASE", "Nicolai-Electronics/tanmatsu-radio", tags, n, sel);
+        ui_draw_picker("DOWNLOAD RELEASE", "Nicolai-Electronics/tanmatsu-radio", tags, n, sel);
         bsp_input_event_t ev;
         if (xQueueReceive(s_input, &ev, pdMS_TO_TICKS(250)) != pdTRUE) continue;
         bool done = false, cancel = false;
@@ -173,13 +173,13 @@ static void do_pull(void)
     }
     char tag[16];
     snprintf(tag, sizeof tag, "%s", tags[sel]);
-    ui_draw_progress("DESCARGANDO", "Iniciando...", 0);
+    ui_draw_progress("DOWNLOADING", "Starting...", 0);
     if (net_pull_release(tag, pull_progress, err, sizeof err)) {
         rescan();
-        ui_draw_message("RELEASE DESCARGADA", "Guardada en /sd/c6-fw/", tag, "", "ENTER continuar");
+        ui_draw_message("RELEASE DOWNLOADED", "Saved to /sd/c6-fw/", tag, "", "ENTER continue");
         wait_key();
     } else {
-        ui_draw_message("FALLO LA DESCARGA", err, net_status_text(), "", "ENTER volver");
+        ui_draw_message("DOWNLOAD FAILED", err, net_status_text(), "", "ENTER back");
         wait_key();
     }
 }
@@ -208,8 +208,8 @@ void app_main(void)
     }
     rescan();
     net_start();
-    ui_draw_message("C6 FIRMWARE MANAGER", "Leyendo imagenes de la SD y conectando WiFi...",
-                    "Imagenes en /sd/c6-fw (.zz comprimidas o .bin en bruto).", "", "");
+    ui_draw_message("C6 FIRMWARE MANAGER", "Reading images from the SD card and connecting Wi-Fi...",
+                    "Images live in /sd/c6-fw (.zz compressed or raw .bin).", "", "");
     vTaskDelay(pdMS_TO_TICKS(400));
 
     int64_t last_draw = 0;

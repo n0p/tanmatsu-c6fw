@@ -54,7 +54,7 @@ bool sd_mount_card(char *why, size_t why_len)
     if (s_card) return true;
     bool inserted = false;
     if (bsp_input_read_action(BSP_INPUT_ACTION_TYPE_SD_CARD, &inserted) == ESP_OK && !inserted) {
-        snprintf(why, why_len, "no hay tarjeta SD");
+        snprintf(why, why_len, "no SD card");
         return false;
     }
     if (!s_pwr) {
@@ -62,13 +62,13 @@ bool sd_mount_card(char *why, size_t why_len)
         esp_err_t err = sd_pwr_ctrl_new_on_chip_ldo(&ldo, &s_pwr);
         if (err != ESP_OK) {
             s_pwr = NULL;
-            snprintf(why, why_len, "alimentacion SD: %s", esp_err_to_name(err));
+            snprintf(why, why_len, "SD power: %s", esp_err_to_name(err));
             return false;
         }
     }
     if (!s_dma) s_dma = heap_caps_malloc(512 * 4, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
     if (!s_dma) {
-        snprintf(why, why_len, "SD: sin memoria DMA");
+        snprintf(why, why_len, "SD: out of DMA memory");
         return false;
     }
     sd_power_cycle();
@@ -94,8 +94,8 @@ bool sd_mount_card(char *why, size_t why_len)
     esp_err_t err = esp_vfs_fat_sdmmc_mount(SD_MOUNT_PATH, &host, &slot, &cfg, &s_card);
     if (err != ESP_OK) {
         s_card = NULL;
-        if (err == ESP_FAIL) snprintf(why, why_len, "SD sin FAT (exFAT no soportado)");
-        else snprintf(why, why_len, "la SD no responde (%s)", esp_err_to_name(err));
+        if (err == ESP_FAIL) snprintf(why, why_len, "SD without FAT (exFAT not supported)");
+        else snprintf(why, why_len, "SD card does not respond (%s)", esp_err_to_name(err));
         ESP_LOGW(TAG, "mount failed: %s", esp_err_to_name(err));
         return false;
     }

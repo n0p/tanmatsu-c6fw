@@ -46,35 +46,35 @@ static void uart_boot_end(void) { uart_driver_delete(C6_UART_PORT); }
 
 bool c6_enter_bootloader(c6_progress_fn cb, char *err, size_t errcap)
 {
-    step(cb, "Preparando UART del C6...", 2);
+    step(cb, "Preparing C6 UART...", 2);
     if (!uart_boot_begin()) {
-        snprintf(err, errcap, "no se pudo instalar UART0 en GPIO53/54");
+        snprintf(err, errcap, "could not install UART0 on GPIO53/54");
         return false;
     }
     (void)bsp_power_set_radio_state(BSP_POWER_RADIO_STATE_OFF);
     vTaskDelay(pdMS_TO_TICKS(60));
-    step(cb, "C6 a modo bootloader...", 5);
+    step(cb, "C6 to bootloader mode...", 5);
     (void)bsp_power_set_radio_state(BSP_POWER_RADIO_STATE_BOOTLOADER);
     vTaskDelay(pdMS_TO_TICKS(1000));
 
     et2_setif_uart(C6_UART_PORT);
-    step(cb, "Sincronizando con el ROM del C6...", 8);
+    step(cb, "Syncing with the C6 ROM...", 8);
     esp_err_t res = et2_sync();
     if (res != ESP_OK) {
-        snprintf(err, errcap, "et2_sync fallo (%s)", esp_err_to_name(res));
+        snprintf(err, errcap, "et2_sync failed (%s)", esp_err_to_name(res));
         return false;
     }
     uint32_t chip_id = 0;
-    step(cb, "Detectando chip...", 10);
+    step(cb, "Detecting chip...", 10);
     res = et2_detect(&chip_id);
     if (res != ESP_OK) {
-        snprintf(err, errcap, "et2_detect fallo (%s)", esp_err_to_name(res));
+        snprintf(err, errcap, "et2_detect failed (%s)", esp_err_to_name(res));
         return false;
     }
-    step(cb, "Cargando stub de flasheo...", 12);
+    step(cb, "Uploading flash stub...", 12);
     res = et2_run_stub();
     if (res != ESP_OK) {
-        snprintf(err, errcap, "et2_run_stub fallo (%s)", esp_err_to_name(res));
+        snprintf(err, errcap, "et2_run_stub failed (%s)", esp_err_to_name(res));
         return false;
     }
     return true;
@@ -83,7 +83,7 @@ bool c6_enter_bootloader(c6_progress_fn cb, char *err, size_t errcap)
 void c6_leave_bootloader(void)
 {
     uart_boot_end();
-    step(NULL, "Reiniciando el C6...", 99);
+    step(NULL, "Restarting the C6...", 99);
     (void)bsp_power_set_radio_state(BSP_POWER_RADIO_STATE_OFF);
     vTaskDelay(pdMS_TO_TICKS(150));
     (void)bsp_power_set_radio_state(BSP_POWER_RADIO_STATE_APPLICATION);
@@ -127,7 +127,7 @@ bool c6_flash_image(const char *path, bool zlib, uint32_t usize, c6_progress_fn 
 {
     FILE *f = fopen(path, "rb");
     if (!f) {
-        snprintf(err, errcap, "no se puede abrir %s", path);
+        snprintf(err, errcap, "cannot open %s", path);
         return false;
     }
     fseek(f, 0, SEEK_END);
@@ -135,12 +135,12 @@ bool c6_flash_image(const char *path, bool zlib, uint32_t usize, c6_progress_fn 
     fseek(f, 0, SEEK_SET);
     if (fsize <= 0 || fsize > 8 * 1024 * 1024) {
         fclose(f);
-        snprintf(err, errcap, "tamano de imagen invalido (%ld)", fsize);
+        snprintf(err, errcap, "invalid image size (%ld)", fsize);
         return false;
     }
     if (zlib && (usize == 0 || usize > 8 * 1024 * 1024)) {
         fclose(f);
-        snprintf(err, errcap, "falta usize valido para la imagen .zz");
+        snprintf(err, errcap, "missing valid usize for the .zz image");
         return false;
     }
     const uint32_t csize = (uint32_t)fsize;
@@ -151,7 +151,7 @@ bool c6_flash_image(const char *path, bool zlib, uint32_t usize, c6_progress_fn 
         fclose(f);
         return false;
     }
-    step(cb, "Borrando flash del C6...", 15);
+    step(cb, "Erasing C6 flash...", 15);
     esp_err_t res = et2_cmd_erase_flash();
     if (res != ESP_OK) ESP_LOGW(TAG, "erase_flash: %s (continuando)", esp_err_to_name(res));
 
@@ -159,15 +159,15 @@ bool c6_flash_image(const char *path, bool zlib, uint32_t usize, c6_progress_fn 
     if (!buf) {
         fclose(f);
         uart_boot_end();
-        snprintf(err, errcap, "sin memoria");
+        snprintf(err, errcap, "out of memory");
         return false;
     }
 
     if (zlib) {
-        step(cb, "Preparando escritura comprimida...", 18);
+        step(cb, "Preparing compressed write...", 18);
         res = retry_deflate_begin(usize, csize);
         if (res != ESP_OK) {
-            snprintf(err, errcap, "deflate_begin fallo (%s)", esp_err_to_name(res));
+            snprintf(err, errcap, "deflate_begin failed (%s)", esp_err_to_name(res));
             goto fail;
         }
         uint32_t seq = 0;
@@ -175,19 +175,19 @@ bool c6_flash_image(const char *path, bool zlib, uint32_t usize, c6_progress_fn 
         while (sent < csize) {
             uint32_t len = csize - sent > 4096u ? 4096u : csize - sent;
             if (fread(buf, 1, len, f) != len) {
-                snprintf(err, errcap, "lectura incompleta de %s", path);
+                snprintf(err, errcap, "incomplete read of %s", path);
                 goto fail;
             }
             res = retry_deflate_data(buf, len, seq);
             if (res != ESP_OK) {
-                snprintf(err, errcap, "deflate_data fallo en bloque %lu (%s)", (unsigned long)seq, esp_err_to_name(res));
+                snprintf(err, errcap, "deflate_data failed at block %lu (%s)", (unsigned long)seq, esp_err_to_name(res));
                 goto fail;
             }
             sent += len;
             seq++;
             int pct = 20 + (int)(75ull * sent / csize);
             char msg[48];
-            snprintf(msg, sizeof msg, "Escribiendo %lu/%lu KB...", (unsigned long)(sent / 1024), (unsigned long)(csize / 1024));
+            snprintf(msg, sizeof msg, "Writing %lu/%lu KB...", (unsigned long)(sent / 1024), (unsigned long)(csize / 1024));
             step(cb, msg, pct > 95 ? 95 : pct);
         }
         for (int i = 0; i < 20; i++) {
@@ -196,14 +196,14 @@ bool c6_flash_image(const char *path, bool zlib, uint32_t usize, c6_progress_fn 
             vTaskDelay(pdMS_TO_TICKS(100));
         }
         if (res != ESP_OK) {
-            snprintf(err, errcap, "deflate_finish fallo (%s)", esp_err_to_name(res));
+            snprintf(err, errcap, "deflate_finish failed (%s)", esp_err_to_name(res));
             goto fail;
         }
     } else {
-        step(cb, "Preparando escritura...", 18);
+        step(cb, "Preparing write...", 18);
         res = et2_cmd_flash_begin(csize, 0);
         if (res != ESP_OK) {
-            snprintf(err, errcap, "flash_begin fallo (%s)", esp_err_to_name(res));
+            snprintf(err, errcap, "flash_begin failed (%s)", esp_err_to_name(res));
             goto fail;
         }
         uint32_t seq = 0;
@@ -211,19 +211,19 @@ bool c6_flash_image(const char *path, bool zlib, uint32_t usize, c6_progress_fn 
         while (sent < csize) {
             uint32_t len = csize - sent > 0x4000u ? 0x4000u : csize - sent;
             if (fread(buf, 1, len, f) != len) {
-                snprintf(err, errcap, "lectura incompleta de %s", path);
+                snprintf(err, errcap, "incomplete read of %s", path);
                 goto fail;
             }
             res = retry_flash_data(buf, len, seq);
             if (res != ESP_OK) {
-                snprintf(err, errcap, "flash_data fallo en bloque %lu (%s)", (unsigned long)seq, esp_err_to_name(res));
+                snprintf(err, errcap, "flash_data failed at block %lu (%s)", (unsigned long)seq, esp_err_to_name(res));
                 goto fail;
             }
             sent += len;
             seq++;
             int pct = 20 + (int)(75ull * sent / csize);
             char msg[48];
-            snprintf(msg, sizeof msg, "Escribiendo %lu/%lu KB...", (unsigned long)(sent / 1024), (unsigned long)(csize / 1024));
+            snprintf(msg, sizeof msg, "Writing %lu/%lu KB...", (unsigned long)(sent / 1024), (unsigned long)(csize / 1024));
             step(cb, msg, pct > 95 ? 95 : pct);
         }
         for (int i = 0; i < 20; i++) {
@@ -232,7 +232,7 @@ bool c6_flash_image(const char *path, bool zlib, uint32_t usize, c6_progress_fn 
             vTaskDelay(pdMS_TO_TICKS(100));
         }
         if (res != ESP_OK) {
-            snprintf(err, errcap, "flash_finish fallo (%s)", esp_err_to_name(res));
+            snprintf(err, errcap, "flash_finish failed (%s)", esp_err_to_name(res));
             goto fail;
         }
     }
@@ -240,7 +240,7 @@ bool c6_flash_image(const char *path, bool zlib, uint32_t usize, c6_progress_fn 
     free(buf);
     fclose(f);
     c6_leave_bootloader();
-    step(cb, "Firmware escrito", 100);
+    step(cb, "Firmware written", 100);
     return true;
 
 fail:

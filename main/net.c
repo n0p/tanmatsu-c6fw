@@ -30,7 +30,7 @@ static const char TAG[] = "net";
 #define OTA_HOST "https://ota.tanmatsu.cloud/radio-%s"
 
 static volatile enum net_state s_state = NET_OFF;
-static char s_status[96] = "WiFi: iniciando...";
+static char s_status[96] = "Wi-Fi: starting...";
 static volatile bool s_retry = true;
 static bool s_stack_inited;
 
@@ -48,7 +48,7 @@ bool net_wifi_ok(void) { return s_state == NET_CONNECTED; }
 void net_retry_wifi(void)
 {
     if (s_state != NET_CONNECTED) {
-        set_state(NET_CONNECTING, "WiFi: reintentando...");
+        set_state(NET_CONNECTING, "Wi-Fi: retrying...");
         s_retry = true;
     }
 }
@@ -59,7 +59,7 @@ void net_prepare_flash(void)
         wifi_connection_disconnect();
     }
     s_state = NET_OFF;
-    snprintf(s_status, sizeof s_status, "%s", "WiFi: detenido para flashear");
+    snprintf(s_status, sizeof s_status, "%s", "Wi-Fi: stopped for flashing");
 }
 
 static void net_task(void *arg)
@@ -72,30 +72,30 @@ static void net_task(void *arg)
             continue;
         }
         s_retry = false;
-        set_state(NET_CONNECTING, "WiFi: conectando al C6...");
+        set_state(NET_CONNECTING, "Wi-Fi: connecting to the C6...");
         bool hosted_ok = false;
         for (int attempt = 0; attempt < 6 && !hosted_ok; attempt++) {
             if (esp_hosted_connect_to_slave() == 0) hosted_ok = true;
             else vTaskDelay(pdMS_TO_TICKS(300u << attempt));
         }
         if (!hosted_ok) {
-            set_state(NET_NO_RADIO, "WiFi: sin firmware esp-hosted en el C6");
+            set_state(NET_NO_RADIO, "Wi-Fi: no esp-hosted firmware in the C6");
             continue;
         }
         if (!s_stack_inited) {
             esp_err_t e = wifi_connection_init_stack();
             if (e != ESP_OK) {
-                set_state(NET_ERROR, "WiFi: fallo al iniciar la pila");
+                set_state(NET_ERROR, "Wi-Fi: stack init failed");
                 continue;
             }
             s_stack_inited = true;
         }
-        set_state(NET_CONNECTING, "WiFi: conectando a la red...");
+        set_state(NET_CONNECTING, "Wi-Fi: connecting to the network...");
         esp_err_t e = wifi_connect_try_all();
         if (e == ESP_OK && wifi_connection_is_connected()) {
-            set_state(NET_CONNECTED, "WiFi: conectado");
+            set_state(NET_CONNECTED, "Wi-Fi: connected");
         } else {
-            set_state(NET_NO_WIFI, "WiFi: sin red (revisa ajustes del launcher)");
+            set_state(NET_NO_WIFI, "Wi-Fi: no network (check launcher settings)");
         }
     }
 }
@@ -192,7 +192,7 @@ static bool http_get(const char *url, struct dl_ctx *c, char *err, size_t errcap
     };
     esp_http_client_handle_t h = esp_http_client_init(&cfg);
     if (!h) {
-        snprintf(err, errcap, "http init fallo");
+        snprintf(err, errcap, "http init failed");
         return false;
     }
     esp_http_client_set_header(h, "Accept", "*/*");
@@ -204,7 +204,7 @@ static bool http_get(const char *url, struct dl_ctx *c, char *err, size_t errcap
         return false;
     }
     if (c->error) {
-        snprintf(err, errcap, "descarga interrumpida");
+        snprintf(err, errcap, "download interrupted");
         return false;
     }
     if (c->status < 200 || c->status >= 300) {
@@ -212,7 +212,7 @@ static bool http_get(const char *url, struct dl_ctx *c, char *err, size_t errcap
         return false;
     }
     if (c->content_len > 0 && c->got != (size_t)c->content_len) {
-        snprintf(err, errcap, "descarga incompleta (%lu/%ld)", (unsigned long)c->got, c->content_len);
+        snprintf(err, errcap, "incomplete download (%lu/%ld)", (unsigned long)c->got, c->content_len);
         return false;
     }
     return true;
@@ -241,7 +241,7 @@ static bool http_get_file(const char *url, const char *path, c6_progress_fn cb, 
 {
     FILE *f = fopen(path, "wb");
     if (!f) {
-        snprintf(err, errcap, "no se puede crear %s", path);
+        snprintf(err, errcap, "cannot create %s", path);
         return false;
     }
     struct dl_ctx c = {0};
@@ -274,7 +274,7 @@ static bool zip_extract(const uint8_t *zip, size_t zlen, const char *suffix, uin
                         char *err, size_t errcap)
 {
     if (zlen < 22) {
-        snprintf(err, errcap, "zip demasiado corto");
+        snprintf(err, errcap, "zip too short");
         return false;
     }
     size_t eocd = (size_t)-1;
@@ -284,7 +284,7 @@ static bool zip_extract(const uint8_t *zip, size_t zlen, const char *suffix, uin
         if (i == minpos) break;
     }
     if (eocd == (size_t)-1) {
-        snprintf(err, errcap, "zip sin EOCD");
+        snprintf(err, errcap, "zip without EOCD");
         return false;
     }
     uint32_t cd = rd32(zip + eocd + 16);
@@ -308,33 +308,33 @@ static bool zip_extract(const uint8_t *zip, size_t zlen, const char *suffix, uin
             const uint16_t lelen = rd16(zip + lho + 28);
             const size_t dofs = (size_t)lho + 30 + lnlen + lelen;
             if (dofs + csize > zlen || usize > 8 * 1024 * 1024) {
-                snprintf(err, errcap, "entrada zip corrupta");
+                snprintf(err, errcap, "corrupt zip entry");
                 return false;
             }
             uint8_t *dst = heap_caps_malloc(usize ? usize : 1, MALLOC_CAP_8BIT);
             if (!dst) {
-                snprintf(err, errcap, "sin memoria para %s", suffix);
+                snprintf(err, errcap, "out of memory for %s", suffix);
                 return false;
             }
             if (method == 0) {
-                if (csize != usize) { free(dst); snprintf(err, errcap, "tamano stored raro"); return false; }
+                if (csize != usize) { free(dst); snprintf(err, errcap, "odd stored size"); return false; }
                 memcpy(dst, zip + dofs, usize);
             } else if (method == 8) {
                 unsigned long dl = usize, sl = csize;
                 int rc = puff(dst, &dl, zip + dofs, &sl);
                 if (rc != 0 || dl != usize) {
                     free(dst);
-                    snprintf(err, errcap, "inflate fallo (%d) en %s", rc, suffix);
+                    snprintf(err, errcap, "inflate failed (%d) in %s", rc, suffix);
                     return false;
                 }
             } else {
                 free(dst);
-                snprintf(err, errcap, "metodo zip %u no soportado", method);
+                snprintf(err, errcap, "zip method %u unsupported", method);
                 return false;
             }
             if (crc32_le(0, dst, usize) != crc) {
                 free(dst);
-                snprintf(err, errcap, "CRC malo en %s", suffix);
+                snprintf(err, errcap, "bad CRC in %s", suffix);
                 return false;
             }
             *out = dst;
@@ -343,7 +343,7 @@ static bool zip_extract(const uint8_t *zip, size_t zlen, const char *suffix, uin
         }
         cd += 46 + nlen + elen + clen;
     }
-    snprintf(err, errcap, "no esta %s en el zip", suffix);
+    snprintf(err, errcap, "%s not found in the zip", suffix);
     return false;
 }
 
@@ -364,7 +364,7 @@ bool net_list_releases(char tags[][16], int max, int *count, char *err, size_t e
 {
     *count = 0;
     if (s_state != NET_CONNECTED) {
-        snprintf(err, errcap, "WiFi no conectado");
+        snprintf(err, errcap, "Wi-Fi not connected");
         return false;
     }
     uint8_t *json = NULL;
@@ -373,7 +373,7 @@ bool net_list_releases(char tags[][16], int max, int *count, char *err, size_t e
     char *text = malloc(len + 1);
     if (!text) {
         free(json);
-        snprintf(err, errcap, "sin memoria");
+        snprintf(err, errcap, "out of memory");
         return false;
     }
     memcpy(text, json, len);
@@ -403,7 +403,7 @@ bool net_list_releases(char tags[][16], int max, int *count, char *err, size_t e
     }
     free(text);
     if (*count == 0) {
-        snprintf(err, errcap, "no se encontraron releases");
+        snprintf(err, errcap, "no releases found");
         return false;
     }
     return true;
@@ -417,38 +417,38 @@ static bool save_zz_from_mem(const uint8_t *data, size_t len, const char *tag, u
     snprintf(tmp, sizeof tmp, "%s.part", final);
     FILE *f = fopen(tmp, "wb");
     if (!f) {
-        snprintf(err, errcap, "no se puede escribir en SD");
+        snprintf(err, errcap, "cannot write to SD");
         return false;
     }
     if (fwrite(data, 1, len, f) != len) {
         fclose(f);
         unlink(tmp);
-        snprintf(err, errcap, "escritura SD incompleta");
+        snprintf(err, errcap, "incomplete SD write");
         return false;
     }
     fclose(f);
     unlink(final);
     if (rename(tmp, final) != 0) {
-        snprintf(err, errcap, "rename fallo en SD");
+        snprintf(err, errcap, "rename failed on SD");
         return false;
     }
     images_sidecar_write(final, "tanmatsu-radio", tag, usize, GH_REPO);
-    if (cb) cb("Guardado en la SD", 100);
+    if (cb) cb("Saved to the SD card", 100);
     return true;
 }
 
 bool net_pull_release(const char *tag, c6_progress_fn cb, char *err, size_t errcap)
 {
     if (s_state != NET_CONNECTED) {
-        snprintf(err, errcap, "WiFi no conectado");
+        snprintf(err, errcap, "Wi-Fi not connected");
         return false;
     }
     if (!sd_is_mounted()) {
-        snprintf(err, errcap, "SD no montada");
+        snprintf(err, errcap, "SD not mounted");
         return false;
     }
     sd_ensure_dir(C6_FW_DIR);
-    if (cb) cb("Consultando ota.tanmatsu.cloud...", 1);
+    if (cb) cb("Querying ota.tanmatsu.cloud...", 1);
 
     /* 1) Try the official OTA host (small zlib image + instructions.json). */
     char url[256], url2[256];
@@ -468,27 +468,27 @@ bool net_pull_release(const char *tag, c6_progress_fn cb, char *err, size_t errc
             snprintf(final, sizeof final, "%s/tanmatsu-radio-%s.zz", C6_FW_DIR, tag);
             snprintf(tmp, sizeof tmp, "%s.part", final);
             char msg[64];
-            snprintf(msg, sizeof msg, "Descargando %s...", tag);
+            snprintf(msg, sizeof msg, "Downloading %s...", tag);
             if (http_get_file(url2, tmp, cb, msg, err, errcap)) {
                 unlink(final);
                 if (rename(tmp, final) == 0) {
                     images_sidecar_write(final, "tanmatsu-radio", tag, (uint32_t)sz, GH_REPO);
-                    if (cb) cb("Guardado en la SD", 100);
+                    if (cb) cb("Saved to the SD card", 100);
                     return true;
                 }
-                snprintf(err, errcap, "rename fallo en SD");
+                snprintf(err, errcap, "rename failed on SD");
             }
             unlink(tmp);
         }
     }
 
     /* 2) Fallback: GitHub release tanmatsu-ota.zip, extract merged-binary.zz + instructions.json. */
-    if (cb) cb("Descargando tanmatsu-ota.zip de GitHub...", 3);
+    if (cb) cb("Downloading tanmatsu-ota.zip from GitHub...", 3);
     snprintf(url, sizeof url, GH_DL "/%s/tanmatsu-ota.zip", tag);
     uint8_t *zip = NULL;
     size_t zlen = 0;
-    if (!http_get_mem(url, &zip, &zlen, 4 * 1024 * 1024, cb, "Descargando OTA zip...", err, errcap)) return false;
-    if (cb) cb("Extrayendo imagen...", 92);
+    if (!http_get_mem(url, &zip, &zlen, 4 * 1024 * 1024, cb, "Downloading OTA zip...", err, errcap)) return false;
+    if (cb) cb("Extracting image...", 92);
     uint8_t *zz = NULL, *ins2 = NULL;
     size_t zzlen = 0, inslen = 0;
     bool ok = zip_extract(zip, zlen, "instructions.json", &ins2, &inslen, err, errcap);
@@ -500,7 +500,7 @@ bool net_pull_release(const char *tag, c6_progress_fn cb, char *err, size_t errc
         free(ins2);
         long sz = json_long(text, "size");
         if (sz <= 0) {
-            snprintf(err, errcap, "instructions.json sin size");
+            snprintf(err, errcap, "instructions.json without size");
             ok = false;
         } else {
             ok = zip_extract(zip, zlen, "merged-binary.zz", &zz, &zzlen, err, errcap);

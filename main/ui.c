@@ -110,15 +110,15 @@ void ui_draw_manager(const struct c6_image *imgs, int n, int sel, bool sd_ok, co
     /* left: images */
     frame(4, 38, 520, 408, COL_FRAME);
     rect(5, 39, 518, 22, COL_PANEL);
-    text(10, 42, 14, COL_ACCENT, "IMAGENES EN /sd/c6-fw");
+    text(10, 42, 14, COL_ACCENT, "IMAGES IN /sd/c6-fw");
     fmt(b, sizeof b, "%d", n);
     text(480, 43, 13, COL_DIM, b);
     if (!sd_ok) {
-        text_clip(14, 80, 15, COL_BAD, 500, sd_err ? sd_err : "SD no disponible");
-        text_clip(14, 112, 13, COL_DIM, 500, "Inserta una SD FAT32 y pulsa R para reintentar.");
+        text_clip(14, 80, 15, COL_BAD, 500, sd_err ? sd_err : "SD unavailable");
+        text_clip(14, 112, 13, COL_DIM, 500, "Insert a FAT32 SD card and press R to retry.");
     } else if (n == 0) {
-        text_clip(14, 80, 15, COL_DIM, 500, "No hay imagenes .zz/.bin en /sd/c6-fw");
-        text_clip(14, 112, 13, COL_DIM, 500, "Pulsa P para descargar una version del repositorio.");
+        text_clip(14, 80, 15, COL_DIM, 500, "No .zz/.bin images in /sd/c6-fw");
+        text_clip(14, 112, 13, COL_DIM, 500, "Press P to download a release from the repository.");
     }
     const int rows = 13;
     const int first = sel >= rows ? sel - rows + 1 : 0;
@@ -132,45 +132,45 @@ void ui_draw_manager(const struct c6_image *imgs, int n, int sel, bool sd_ok, co
         fmt(b, sizeof b, "%luK %s", (unsigned long)((im->size + 1023) / 1024), im->zlib ? "ZZ" : "BIN");
         text(420, y + 1, 12, im->zlib ? COL_GOOD : COL_WARN, b);
     }
-    text_clip(10, 428, 11, COL_DIM, 508, "Selecciona una imagen y pulsa ENTER para flashearla al C6.");
+    text_clip(10, 428, 11, COL_DIM, 508, "Select an image and press ENTER to flash it to the C6.");
 
     /* right: details + help */
     frame(528, 38, 268, 408, COL_FRAME);
     rect(529, 39, 266, 22, COL_PANEL);
-    text(534, 42, 14, COL_ACCENT, "DETALLE");
+    text(534, 42, 14, COL_ACCENT, "DETAILS");
     if (n > 0 && sel >= 0 && sel < n) {
         const struct c6_image *im = &imgs[sel];
         int y = 70;
-        fmt(b, sizeof b, "Archivo: %s", im->file);
+        fmt(b, sizeof b, "File: %s", im->file);
         text_clip(534, y, 12, COL_TXT, 256, b); y += 24;
-        fmt(b, sizeof b, "Nombre: %s", im->name);
+        fmt(b, sizeof b, "Name: %s", im->name);
         text_clip(534, y, 12, COL_TXT, 256, b); y += 24;
         fmt(b, sizeof b, "Version: %s", im->version);
         text_clip(534, y, 12, COL_TXT, 256, b); y += 24;
-        fmt(b, sizeof b, "Origen: %s", im->source[0] ? im->source : "-");
+        fmt(b, sizeof b, "Source: %s", im->source[0] ? im->source : "-");
         text_clip(534, y, 12, COL_DIM, 256, b); y += 24;
-        fmt(b, sizeof b, "En SD: %lu KB", (unsigned long)((im->size + 1023) / 1024));
+        fmt(b, sizeof b, "On SD: %lu KB", (unsigned long)((im->size + 1023) / 1024));
         text(534, y, 12, COL_TXT, b); y += 20;
         if (im->zlib) {
-            fmt(b, sizeof b, "Sin comprimir: %lu KB", (unsigned long)((im->usize + 1023) / 1024));
+            fmt(b, sizeof b, "Uncompressed: %lu KB", (unsigned long)((im->usize + 1023) / 1024));
             text(534, y, 12, im->usize ? COL_TXT : COL_BAD, b);
             y += 20;
-            if (!im->usize) text_clip(534, y, 11, COL_BAD, 256, "Falta usize en el sidecar .json");
+            if (!im->usize) text_clip(534, y, 11, COL_BAD, 256, "Missing usize in the .json sidecar");
             y += 16;
         }
         y += 14;
-        text(534, y, 12, COL_ACCENT, "ENTER  flashear al C6"); y += 20;
-        text(534, y, 12, COL_ACCENT, "F4     borrar imagen"); y += 20;
+        text(534, y, 12, COL_ACCENT, "ENTER  flash to the C6"); y += 20;
+        text(534, y, 12, COL_ACCENT, "F4     delete image"); y += 20;
     }
     int y = 330;
-    text(534, y, 12, COL_GOOD, "P  descargar release"); y += 20;
+    text(534, y, 12, COL_GOOD, "P  download release"); y += 20;
     text(534, y, 12, COL_DIM, "   (GitHub tanmatsu-radio)"); y += 20;
-    text(534, y, 12, COL_TXT, "W  reintentar WiFi"); y += 20;
-    text(534, y, 12, COL_TXT, "R  recargar SD"); y += 20;
-    text(534, y, 12, COL_TXT, "F1 salir al launcher");
+    text(534, y, 12, COL_TXT, "W  retry Wi-Fi"); y += 20;
+    text(534, y, 12, COL_TXT, "R  rescan SD"); y += 20;
+    text(534, y, 12, COL_TXT, "F1 exit to launcher");
 
     rect(0, 450, s_w, 30, 0xFF0C1E30);
-    text(6, 456, 13, COL_DIM, "El P4 no se toca; se reemplaza el firmware del ESP32-C6.");
+    text(6, 456, 13, COL_DIM, "The P4 is not touched; the ESP32-C6 firmware is replaced.");
     present();
 }
 
@@ -191,7 +191,7 @@ void ui_draw_picker(const char *title, const char *subtitle, char tags[][16], in
         if (idx == sel) rect(36, y - 3, 728, 28, COL_SEL);
         text(48, y, 16, idx == sel ? COL_ACCENT : COL_TXT, tags[idx]);
     }
-    text(36, 438, 14, COL_WARN, "UP/DOWN elegir   RETURN descargar   ESC cancelar");
+    text(36, 438, 14, COL_WARN, "UP/DOWN choose   RETURN download   ESC cancel");
     present();
 }
 
@@ -223,6 +223,6 @@ void ui_draw_progress(const char *title, const char *msg, int pct)
     char b[32];
     snprintf(b, sizeof b, "%d%%", pct);
     text(bx + bw + 12, by + 6, 20, COL_TXT, b);
-    text(60, 320, 14, COL_DIM, "No desconectes el Tanmatsu.");
+    text(60, 320, 14, COL_DIM, "Do not disconnect the Tanmatsu.");
     present();
 }
