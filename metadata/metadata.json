@@ -15,7 +15,7 @@
     "application": [
         {
             "targets": ["tanmatsu"],
-            "revision": 1,
+            "revision": 2,
             "bsp_version": 1,
             "type": "appfs",
             "executable": "application.bin"
