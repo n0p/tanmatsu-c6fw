@@ -1,0 +1,34 @@
+name: Attach release artifacts
+run-name: Attach release artifacts
+
+on:
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
+
+permissions:
+  contents: write
+
+jobs:
+  on-success:
+    if: >-
+      ${{ github.event.workflow_run.conclusion == 'success' &&
+          startsWith(github.event.workflow_run.head_branch, 'v') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Download artifact
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+          name: tanmatsu-c6fw
+          path: tanmatsu-c6fw
+      - name: Attach to release
+        run: |
+          gh release view "${{ github.event.workflow_run.head_branch }}" >/dev/null 2>&1 || \
+            gh release create "${{ github.event.workflow_run.head_branch }}" --generate-notes
+          gh release upload "${{ github.event.workflow_run.head_branch }}" tanmatsu-c6fw/application.bin --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}

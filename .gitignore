@@ -3,5 +3,7 @@ sdkconfig
 sdkconfig_*
 sdkconfig.old
 managed_components/
+badgelink/
+seed/
 __pycache__/
 *.o

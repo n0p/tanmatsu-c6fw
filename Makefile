@@ -62,6 +62,10 @@ export IDF_GITHUB_ASSETS
 all: build
 
 # Badgelink
+.PHONY: store
+store: build
+	tools/prepare_store_pr.sh
+
 .PHONY: badgelink
 badgelink:
 	rm -rf badgelink
@@ -71,11 +75,11 @@ badgelink:
 .PHONY: install
 install: build
 install:
-	cd badgelink/tools; ./badgelink.sh appfs upload application "template application" 0 ../../$(BUILD)/application.bin
+	cd badgelink/tools; ./badgelink.sh appfs upload com.github.n0p.c6fw "C6 Firmware" 1 ../../$(BUILD)/application.bin
 
 .PHONY: run
 run:
-	cd badgelink/tools; ./badgelink.sh start application
+	cd badgelink/tools; ./badgelink.sh start com.github.n0p.c6fw
 
 # Preparation
 
