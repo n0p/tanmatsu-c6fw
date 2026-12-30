@@ -85,7 +85,7 @@ static void net_task(void *arg)
         if (!s_stack_inited) {
             esp_err_t e = wifi_connection_init_stack();
             if (e != ESP_OK) {
-                set_state(NET_ERROR, "Wi-Fi: stack init failed");
+                set_state(NET_NO_RADIO, "Wi-Fi: C6 not running esp-hosted firmware");
                 continue;
             }
             s_stack_inited = true;
