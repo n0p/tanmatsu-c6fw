@@ -11,10 +11,12 @@
 #include "driver/gpio.h"
 #include "driver/sdmmc_host.h"
 #include "esp_heap_caps.h"
+#include "esp_idf_version.h"
 #include "esp_log.h"
 #include "esp_vfs_fat.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "sd_protocol_defs.h"
 #include "sd_pwr_ctrl.h"
 #include "sd_pwr_ctrl_by_on_chip_ldo.h"
 #include "sdmmc_cmd.h"
@@ -22,6 +24,36 @@
 static const char TAG[] = "sd";
 #define SD_MOUNT_PATH "/sd"
 #define SD_LDO_CHAN 4
+
+/* ESP-Hosted's constructor calls sdmmc_host_init() at boot and claims the only SDMMC host
+ * controller on the P4 (slot 1 = C6 SDIO). On IDF v6 the legacy sdmmc_host_init() is not
+ * idempotent, so the SD card must reuse the already-initialised controller: skip host init
+ * and only configure slot 0 (same workaround as badge-bsp's bsp_storage for Tanmatsu). */
+#if defined(CONFIG_ESP_HOSTED_SDIO_HOST_INTERFACE) && (ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0))
+#define SDCARD_WORKAROUND_HOSTED_DOES_SDMMC_HOST_INIT 1
+#endif
+
+#ifdef SDCARD_WORKAROUND_HOSTED_DOES_SDMMC_HOST_INIT
+static esp_err_t sdmmc_host_init_noop(void) { return ESP_OK; }
+
+/* The SDMMC ISR services the slot of the last transaction (cur_slot_id). If slot 0 is removed
+ * while it is still that slot, the next SDIO interrupt from ESP-Hosted would dereference the
+ * removed slot and panic. Do a harmless CMD52 read on the ESP-Hosted slot first. */
+static esp_err_t sdmmc_host_deinit_slot_hosted(int slot)
+{
+    if (slot != CONFIG_ESP_HOSTED_SDIO_SLOT) {
+        sdmmc_command_t cmd = {
+            .opcode = SD_IO_RW_DIRECT,
+            .arg = 0,
+            .flags = SCF_CMD_AC | SCF_RSP_R5,
+            .timeout_ms = 1000,
+        };
+        esp_err_t res = sdmmc_host_do_transaction(CONFIG_ESP_HOSTED_SDIO_SLOT, &cmd);
+        if (res != ESP_OK) ESP_LOGW(TAG, "Dummy transaction on ESP-Hosted slot failed (%s)", esp_err_to_name(res));
+    }
+    return sdmmc_host_deinit_slot(slot);
+}
+#endif
 
 static sdmmc_card_t *s_card;
 static sd_pwr_ctrl_handle_t s_pwr;
@@ -78,6 +110,10 @@ bool sd_mount_card(char *why, size_t why_len)
     host.max_freq_khz = SDMMC_FREQ_HIGHSPEED;
     host.pwr_ctrl_handle = s_pwr;
     host.dma_aligned_buffer = s_dma;
+#ifdef SDCARD_WORKAROUND_HOSTED_DOES_SDMMC_HOST_INIT
+    host.init = &sdmmc_host_init_noop;
+    host.deinit_p = &sdmmc_host_deinit_slot_hosted;
+#endif
     sdmmc_slot_config_t slot = SDMMC_SLOT_CONFIG_DEFAULT();
     slot.clk = GPIO_NUM_43;
     slot.cmd = GPIO_NUM_44;
