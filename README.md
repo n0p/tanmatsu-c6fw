@@ -67,7 +67,7 @@ name/version.
 
 Requires ESP-IDF v6.0.2 (the `Makefile` can fetch it with `make prepare`) and the
 Tanmatsu components declared in `main/idf_component.yml` (`badge-bsp 1.1.0`,
-`tanmatsu-wifi 1.3.1`, `tanmatsu-lora`, `pax-gfx 2.2.2`, plus the ESP-Hosted port).
+`tanmatsu-wifi 1.3.1`, `pax-gfx 2.2.2`, plus the ESP-Hosted port).
 The ESP-IDF component manager fetches them into `managed_components/` during the
 build; `managed_components/` and `badgelink/` are not committed.
 
