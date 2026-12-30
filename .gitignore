@@ -1,0 +1,7 @@
+build/
+sdkconfig
+sdkconfig_*
+sdkconfig.old
+managed_components/
+__pycache__/
+*.o
